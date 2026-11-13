@@ -1,0 +1,6 @@
+{
+  "name": "RESA Distribution Tracking System",
+  "description": "Sistem pemantauan distribusi dan pelacakan armada real-time wilayah Pulau Bangka dengan deteksi geofence, koridor rute, alert otomatis, dan Proof of Delivery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
