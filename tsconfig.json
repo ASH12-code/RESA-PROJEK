@@ -18,11 +18,17 @@
     "jsx": "react-jsx",
     "paths": {
       "@/*": [
-        "./*"
+        "./front-end/src/*"
       ]
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist"]
+  "include": [
+    "front-end/src",
+    "front-end/vite.config.ts",
+    "back-end",
+    "shared"
+  ],
+  "exclude": ["node_modules", "front-end/dist"]
 }
