@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620">
+  <defs>
+    <linearGradient id="paper2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="100%" stop-color="#f4efe3" />
+    </linearGradient>
+  </defs>
+  <rect width="900" height="620" fill="#1e293b" />
+  <rect x="44" y="28" width="812" height="512" rx="10" fill="url(#paper2)" stroke="#cbd5e1" stroke-width="2" />
+  <text x="76" y="76" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#1e3a8a">PT RESA DISTRIBUSI BANGKA</text>
+  <text x="76" y="102" font-family="Arial, sans-serif" font-size="13" fill="#475569">BERITA ACARA SERAH TERIMA / SURAT JALAN DISTRIBUSI</text>
+  <text x="824" y="74" text-anchor="end" font-family="monospace" font-size="16" font-weight="700" fill="#0f172a">SJ-RESA-2026-006</text>
+  <text x="824" y="98" text-anchor="end" font-family="monospace" font-size="13" fill="#475569">Token: RESA2026SGL006...</text>
+  <line x1="76" y1="120" x2="824" y2="120" stroke="#94a3b8" stroke-width="1.5" />
+
+  <text x="76" y="154" font-family="Arial, sans-serif" font-size="14" fill="#475569">Tujuan Toko:</text>
+  <text x="190" y="154" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#0f172a">Minimarket Berkah Jaya Sungailiat</text>
+  <text x="76" y="178" font-family="Arial, sans-serif" font-size="13" fill="#64748b">Jl. Muhidin No. 22, Sri Menanti, Sungailiat</text>
+  <text x="560" y="154" font-family="Arial, sans-serif" font-size="14" fill="#475569">Armada / Sopir:</text>
+  <text x="678" y="154" font-family="monospace" font-size="14" font-weight="700" fill="#0f172a">BN 8512 RA</text>
+  <text x="678" y="178" font-family="Arial, sans-serif" font-size="13" fill="#334155">Dedi Kurniawan</text>
+
+  <rect x="76" y="202" width="748" height="118" rx="6" fill="#ffffff" stroke="#cbd5e1" />
+  <rect x="76" y="202" width="748" height="32" rx="6" fill="#eff6ff" />
+  <text x="94" y="223" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">Daftar Barang Diterima Lengkap &amp; Kondisi Baik</text>
+  <text x="94" y="258" font-family="Arial, sans-serif" font-size="14" fill="#0f172a">1. Mie Instan Aneka Rasa — 25 Dus (Lengkap)</text>
+  <text x="94" y="284" font-family="Arial, sans-serif" font-size="14" fill="#0f172a">2. Air Mineral Kemasan 600 ml — 14 Karton (Lengkap)</text>
+  <text x="94" y="308" font-family="Arial, sans-serif" font-size="12" fill="#059669">✓ Telah diperiksa bersama pengemudi dan diturunkan seluruhnya di gudang toko.</text>
+
+  <text x="225" y="368" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#475569">Pengantar / Sopir</text>
+  <path d="M168 422 C194 388, 218 436, 245 402 C264 386, 276 420, 296 410" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" />
+  <line x1="125" y1="452" x2="325" y2="452" stroke="#64748b" stroke-width="1.2" />
+  <text x="225" y="474" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Dedi Kurniawan</text>
+
+  <text x="645" y="368" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#475569">Penerima Toko (Tanda Tangan &amp; Cap)</text>
+  <path d="M582 420 C606 382, 628 438, 656 396 C676 376, 692 426, 720 402" fill="none" stroke="#1d4ed8" stroke-width="3.2" stroke-linecap="round" />
+  <g transform="translate(658, 392) rotate(9)">
+    <rect x="-82" y="-22" width="164" height="44" rx="5" fill="none" stroke="#1d4ed8" stroke-opacity="0.65" stroke-width="2.5" />
+    <text x="0" y="-3" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#1d4ed8" fill-opacity="0.78">MINIMARKET BERKAH JAYA</text>
+    <text x="0" y="12" text-anchor="middle" font-family="monospace" font-size="9" font-weight="700" fill="#1d4ed8" fill-opacity="0.78">SUNGAILIAT · DITERIMA</text>
+  </g>
+  <line x1="535" y1="452" x2="755" y2="452" stroke="#64748b" stroke-width="1.2" />
+  <text x="645" y="474" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Minimarket Berkah Jaya Sungailiat</text>
+  <text x="645" y="496" text-anchor="middle" font-family="monospace" font-size="11" fill="#475569">Ditandatangani di Lokasi Toko</text>
+
+  <rect x="0" y="556" width="900" height="64" fill="#0f172a" />
+  <text x="28" y="583" font-family="monospace" font-size="13" font-weight="700" fill="#fbbf24">RESA BUKTI SERAH TANGAN · MINIMARKET BERKAH JAYA · DEDI KURNIAWAN</text>
+  <text x="28" y="604" font-family="monospace" font-size="12" fill="#cbd5e1">GPS: -1.85200, 106.12250 · DALAM GEOFENCE TOKO · CONTOH DATA AWAL</text>
+</svg>

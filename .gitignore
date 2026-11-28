@@ -1,8 +1,11 @@
 node_modules/
 build/
 dist/
+front-end/dist/
 coverage/
+data/
 .DS_Store
 *.log
 .env*
 !.env.example
+back-end/uploads/pod/pod-delivery-*
