@@ -4,9 +4,5 @@ RewriteEngine On
 RewriteRule (^|/)\. - [F,NC]
 RewriteRule ^(?:back-end|front-end|shared|data|database|node_modules)(?:/|$) - [F,NC]
 
-RewriteRule "^uji coba/?$" "uji coba/index.html" [END]
-RewriteCond %{REQUEST_FILENAME} -f
-RewriteRule "^uji coba/" - [END]
-
 RewriteRule ^assets/(.*)$ front-end/dist/assets/$1 [END]
 RewriteRule ^ front-end/dist/index.html [END]
