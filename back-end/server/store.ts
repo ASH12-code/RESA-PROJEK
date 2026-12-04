@@ -460,21 +460,42 @@ export class ResaStore {
     const vehicle = this.db.vehicles.find((v) => v.vehicle_id === trip.vehicle_id);
     if (!vehicle) throw new Error('Kendaraan trip tidak ditemukan.');
 
-    trip.status = nextStatus;
     const tripDeliveries = this.db.deliveries
       .filter((d) => d.trip_id === tripId)
       .sort((a, b) => a.stop_order - b.stop_order);
+
+    if (nextStatus === 'COMPLETED') {
+      const hasUnfinished = tripDeliveries.some(
+        (d) => d.status === 'PENDING' || d.status === 'ON_THE_WAY'
+      );
+      if (hasUnfinished) {
+        throw new Error(
+          'Masih ada tujuan pengiriman yang belum selesai. Selesaikan POD (Foto Serah Tangan) atau tandai Gagal terlebih dahulu.'
+        );
+      }
+    }
+
+    trip.status = nextStatus;
 
     if (nextStatus === 'ON_GOING') {
       if (!trip.start_time) trip.start_time = new Date().toISOString();
       vehicle.status = 'ON_TRIP';
       const firstPending = tripDeliveries.find((d) => d.status === 'PENDING');
-      if (firstPending) {
+      if (firstPending && !tripDeliveries.some((d) => d.status === 'ON_THE_WAY')) {
         firstPending.status = 'ON_THE_WAY';
       }
-    } else if (nextStatus === 'COMPLETED' || nextStatus === 'CANCELLED') {
+    } else if (nextStatus === 'COMPLETED') {
       trip.end_time = new Date().toISOString();
       vehicle.status = 'AVAILABLE';
+    } else if (nextStatus === 'CANCELLED') {
+      trip.end_time = new Date().toISOString();
+      vehicle.status = 'AVAILABLE';
+      for (const d of tripDeliveries) {
+        if (d.status === 'PENDING' || d.status === 'ON_THE_WAY') {
+          d.status = 'FAILED';
+          d.delivered_at = new Date().toISOString();
+        }
+      }
     }
 
     await this.persist();
@@ -486,7 +507,7 @@ export class ResaStore {
     status: DeliveryStatus,
     podLocation?: LatLng | null,
     podPhotoUrl?: string | null
-  ): Promise<{ delivery: Delivery; trip: Trip; vehicle: Vehicle }> {
+  ): Promise<{ delivery: Delivery; trip: Trip; vehicle: Vehicle; deliveries: Delivery[] }> {
     const delivery = this.db.deliveries.find((d) => d.delivery_id === deliveryId);
     if (!delivery) throw new Error('Delivery tidak ditemukan.');
 
@@ -542,7 +563,7 @@ export class ResaStore {
     }
 
     await this.persist();
-    return { delivery, trip, vehicle };
+    return { delivery, trip, vehicle, deliveries: tripDeliveries };
   }
 
   // --- ALERTS ---
@@ -639,7 +660,14 @@ export class ResaStore {
 
     this.db.gps_logs.push(log);
     if (this.db.gps_logs.length > 500) {
-      this.db.gps_logs = this.db.gps_logs.slice(-500);
+      const latestByVehicle = new Map<number, GpsLog>();
+      for (const item of this.db.gps_logs) {
+        latestByVehicle.set(item.vehicle_id, item);
+      }
+      const recent = this.db.gps_logs.slice(-500);
+      const recentIds = new Set(recent.map((g) => g.log_id));
+      const preserved = [...latestByVehicle.values()].filter((g) => !recentIds.has(g.log_id));
+      this.db.gps_logs = [...preserved, ...recent].sort((a, b) => a.log_id - b.log_id);
     }
 
     const newAlerts: Alert[] = [];

@@ -224,35 +224,39 @@ export function ResaProvider({ children }: { children: React.ReactNode }) {
                 trips: prev.trips.map((t) => (t.trip_id === trip.trip_id ? trip : t)),
                 vehicles: vehicle
                   ? prev.vehicles.map((v) =>
-                      v.vehicle_id === vehicle.vehicle_id ? vehicle : v
-                    )
+                    v.vehicle_id === vehicle.vehicle_id ? vehicle : v
+                  )
                   : prev.vehicles,
                 deliveries: deliveries
                   ? prev.deliveries.map((d) => {
-                      const updated = deliveries.find(
-                        (ud) => ud.delivery_id === d.delivery_id
-                      );
-                      return updated || d;
-                    })
+                    const updated = deliveries.find(
+                      (ud) => ud.delivery_id === d.delivery_id
+                    );
+                    return updated || d;
+                  })
                   : prev.deliveries,
               };
             });
           } else if (msg.type === 'delivery:updated') {
             setState((prev) => {
               if (!prev) return prev;
-              const { delivery, trip, vehicle } = msg.payload;
+              const { delivery, trip, vehicle, deliveries } = msg.payload;
               return {
                 ...prev,
-                deliveries: prev.deliveries.map((d) =>
-                  d.delivery_id === delivery.delivery_id ? delivery : d
-                ),
+                deliveries: prev.deliveries.map((d) => {
+                  if (deliveries) {
+                    const matched = deliveries.find((ud) => ud.delivery_id === d.delivery_id);
+                    if (matched) return matched;
+                  }
+                  return d.delivery_id === delivery.delivery_id ? delivery : d;
+                }),
                 trips: trip
                   ? prev.trips.map((t) => (t.trip_id === trip.trip_id ? trip : t))
                   : prev.trips,
                 vehicles: vehicle
                   ? prev.vehicles.map((v) =>
-                      v.vehicle_id === vehicle.vehicle_id ? vehicle : v
-                    )
+                    v.vehicle_id === vehicle.vehicle_id ? vehicle : v
+                  )
                   : prev.vehicles,
               };
             });
@@ -287,6 +291,20 @@ export function ResaProvider({ children }: { children: React.ReactNode }) {
       sessionStorage.removeItem('resa_current_user');
     }
   }, []);
+
+  // Keep currentUser synced if user profile is edited in Master Data
+  useEffect(() => {
+    if (!state || !currentUser) return;
+    const latest = state.users.find((u) => u.user_id === currentUser.user_id);
+    if (
+      latest &&
+      (latest.full_name !== currentUser.full_name ||
+        latest.phone_number !== currentUser.phone_number ||
+        latest.role !== currentUser.role)
+    ) {
+      setAuthenticatedUser(latest);
+    }
+  }, [state, currentUser, setAuthenticatedUser]);
 
   const loginWithCredentials = useCallback(
     async (phone_number: string, password: string) => {

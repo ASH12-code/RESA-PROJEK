@@ -32,6 +32,15 @@ const TAB_ENTITY_LABELS: Record<MasterTab, string> = {
   SERVICE_AREAS: 'Area Layanan',
 };
 
+const BANGKA_QUICK_LOCATIONS: { label: string; lat: number; lng: number; zoom: number }[] = [
+  { label: 'Pangkalpinang', lat: -2.1316, lng: 106.1169, zoom: 13 },
+  { label: 'Merawang', lat: -2.043, lng: 106.1105, zoom: 13 },
+  { label: 'Pemali', lat: -1.9465, lng: 106.1142, zoom: 13 },
+  { label: 'Sungailiat', lat: -1.852, lng: 106.1225, zoom: 13 },
+  { label: 'Kelapa', lat: -1.912, lng: 105.642, zoom: 13 },
+  { label: 'Muntok', lat: -2.0631, lng: 105.1636, zoom: 13 },
+];
+
 function buildRectKmAround(center: LatLng, halfHeightKm: number, halfWidthKm: number): LatLng[] {
   const cosLat = Math.max(0.1, Math.cos((center.lat * Math.PI) / 180));
   const dLat = halfHeightKm / 111.32;
@@ -120,7 +129,12 @@ export function MasterDataView() {
   const [geometryModified, setGeometryModified] = useState<boolean>(false);
   const [originalRiskBoundary, setOriginalRiskBoundary] = useState<LatLng[] | null>(null);
   const [originalServiceBoundary, setOriginalServiceBoundary] = useState<LatLng[][] | null>(null);
-  const [mapFocusKey, setMapFocusKey] = useState<number>(0);
+  const [pickerFocusPoint, setPickerFocusPoint] = useState<{
+    lat: number;
+    lng: number;
+    zoom: number;
+    key: number;
+  } | null>(null);
 
   const isAdmin = currentUser?.role === 'ADMIN';
 
@@ -244,7 +258,8 @@ export function MasterDataView() {
     setVStatus('AVAILABLE');
     setNameField('');
     setAddressField('');
-    setCoord({ lat: -2.05, lng: 106.05 });
+    const defaultCoord = { lat: -2.05, lng: 106.05 };
+    setCoord(defaultCoord);
     setGeofenceRadius(300);
     setRzType('PORT');
     setRzLevel('HIGH');
@@ -252,7 +267,12 @@ export function MasterDataView() {
     setGeometryModified(true);
     setOriginalRiskBoundary(null);
     setOriginalServiceBoundary(null);
-    setMapFocusKey(Date.now());
+    setPickerFocusPoint({
+      lat: defaultCoord.lat,
+      lng: defaultCoord.lng,
+      zoom: tab === 'SERVICE_AREAS' ? 8 : 10,
+      key: Date.now(),
+    });
     setModalOpen(true);
   };
 
@@ -264,6 +284,8 @@ export function MasterDataView() {
     setGeometryModified(false);
     setOriginalRiskBoundary(null);
     setOriginalServiceBoundary(null);
+
+    let targetLoc: LatLng = { lat: -2.05, lng: 106.05 };
 
     if (tab === 'USERS') {
       const u = state.users.find((x) => x.user_id === id);
@@ -285,6 +307,7 @@ export function MasterDataView() {
         setNameField(d.depot_name);
         setAddressField(d.address);
         setCoord(d.location);
+        targetLoc = d.location;
       }
     } else if (tab === 'CUSTOMERS') {
       const c = state.customers.find((x) => x.customer_id === id);
@@ -292,6 +315,7 @@ export function MasterDataView() {
         setNameField(c.store_name);
         setAddressField(c.address);
         setCoord(c.location);
+        targetLoc = c.location;
         setGeofenceRadius(estimatePolygonRadiusMeters(c.location, c.geofence));
       }
     } else if (tab === 'RISK_ZONES') {
@@ -303,6 +327,7 @@ export function MasterDataView() {
         setOriginalRiskBoundary(rz.boundary);
         const { center, halfKm } = polygonCenterAndHalfKm(rz.boundary);
         setCoord(center);
+        targetLoc = center;
         setZoneHalfKm(Math.max(0.5, Math.min(8, halfKm)));
       }
     } else if (tab === 'SERVICE_AREAS') {
@@ -312,11 +337,17 @@ export function MasterDataView() {
         setOriginalServiceBoundary(sa.boundary);
         const { center, halfKm } = polygonCenterAndHalfKm(sa.boundary[0] || []);
         setCoord(center);
+        targetLoc = center;
         setZoneHalfKm(Math.max(10, Math.min(90, Math.round(halfKm))));
       }
     }
 
-    setMapFocusKey(Date.now());
+    setPickerFocusPoint({
+      lat: targetLoc.lat,
+      lng: targetLoc.lng,
+      zoom: tab === 'SERVICE_AREAS' ? 8 : tab === 'RISK_ZONES' ? 12 : 14,
+      key: Date.now(),
+    });
     setModalOpen(true);
   };
 
@@ -423,9 +454,6 @@ export function MasterDataView() {
     tab === 'CUSTOMERS' ||
     tab === 'RISK_ZONES' ||
     tab === 'SERVICE_AREAS';
-
-  const modalZoom =
-    tab === 'SERVICE_AREAS' ? 8 : tab === 'RISK_ZONES' ? 11 : tab === 'CUSTOMERS' ? 14 : 13;
 
   return (
     <div className="space-y-4">
@@ -1165,13 +1193,40 @@ export function MasterDataView() {
               )}
 
               {needsMapPicker && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-slate-700">
-                      Klik Peta Bangka untuk Menentukan Titik Pusat
+                      Klik di Mana Saja pada Peta (atau Geser Pin Biru)
                     </span>
-                    <span className="font-mono text-slate-600">{formatCoord(coord)}</span>
+                    <span className="font-mono text-blue-700 font-semibold">
+                      {formatCoord(coord)}
+                    </span>
                   </div>
+
+                  {/* Quick Jump to Bangka Regions */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-slate-500 mr-0.5">Lompat wilayah:</span>
+                    {BANGKA_QUICK_LOCATIONS.map((loc) => (
+                      <button
+                        key={loc.label}
+                        type="button"
+                        onClick={() => {
+                          setCoord({ lat: loc.lat, lng: loc.lng });
+                          setGeometryModified(true);
+                          setPickerFocusPoint({
+                            lat: loc.lat,
+                            lng: loc.lng,
+                            zoom: loc.zoom,
+                            key: Date.now(),
+                          });
+                        }}
+                        className="px-2 py-0.5 text-[11px] rounded border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 text-slate-600 transition-colors"
+                      >
+                        {loc.label}
+                      </button>
+                    ))}
+                  </div>
+
                   <LeafletMap
                     depots={state.depots}
                     customers={state.customers}
@@ -1184,12 +1239,7 @@ export function MasterDataView() {
                       setCoord(loc);
                       setGeometryModified(true);
                     }}
-                    focusPoint={{
-                      lat: coord.lat,
-                      lng: coord.lng,
-                      zoom: modalZoom,
-                      key: mapFocusKey,
-                    }}
+                    focusPoint={pickerFocusPoint}
                     layers={{
                       vehicles: false,
                       corridors: false,
@@ -1197,8 +1247,48 @@ export function MasterDataView() {
                       trail: false,
                       alerts: false,
                     }}
-                    className="h-[240px] w-full"
+                    className="h-[280px] w-full"
                   />
+
+                  {/* Manual Coordinate Inputs (Synced 2-way with map click & drag) */}
+                  <div className="grid grid-cols-2 gap-3 pt-0.5">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        Latitude (Lintang)
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={coord.lat}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (!Number.isNaN(v)) {
+                            setCoord((prev) => ({ ...prev, lat: v }));
+                            setGeometryModified(true);
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded-md"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        Longitude (Bujur)
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={coord.lng}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (!Number.isNaN(v)) {
+                            setCoord((prev) => ({ ...prev, lng: v }));
+                            setGeometryModified(true);
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded-md"
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
 

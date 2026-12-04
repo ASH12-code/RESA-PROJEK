@@ -182,11 +182,11 @@ Setiap perubahan desain dibahas dan disepakati terlebih dahulu (dapat diuji lewa
     2. Menambahkan dialog **Konfirmasi Hapus** sebelum menghapus data dan mencegah Admin menghapus akunnya sendiri yang sedang aktif.
     3. Menambahkan input **Kata Sandi** pada form tambah/ubah pengguna (didukung `updateUser` di `store.ts`).
     4. Menambahkan kotak pencarian pada 6 tab master data, pemfokusan kamera otomatis ke lokasi item saat edit, dan penyeragaman istilah **Toko Distribusi**.
-- [x] **Audit Historis Periode di Menu `Laporan` (`ReportsView.tsx`):**
-  - **Tujuan:** memudahkan audit riwayat apakah pengiriman sampai atau tidak (status terkirim, POD sah dalam geofence vs luar geofence, gagal kirim, trip selesai, dan riwayat alert) **tanpa perlu menyimpan seluruh jalur GPS mentah jangka panjang**.
+- [x] **Rekap Audit Pengiriman Selesai & Evaluasi Pelanggaran di Menu `Laporan` (`ReportsView.tsx`):**
+  - **Tujuan:** menyatukan hasil akhir pengiriman yang sudah sampai/selesai dengan bukti POD 2-lapis dan riwayat pelanggaran selama perjalanan (tidak lagi menduplikasi tabel mentah menu operasional).
   - **Detail selesai:**
-    1. Filter periode **`Hari Ini (1 Hari)`**, **`7 Hari`**, **`30 Hari`**, **`1 Tahun`**, dan **`Semua`** ditambah filter **Armada** & **Driver** (otomatis menyaring ringkasan, tabel, dan **Ekspor CSV** dengan nama file menyertakan periode & tanggal).
-    2. Tab & CSV *Pengiriman & POD* dilengkapi kolom **Armada & Driver** serta **Validasi Spasial POD (`Sah · Dalam Geofence` vs `Luar Geofence`)** tanpa mengubah struktur database MySQL.
+    1. **Tab `Rekap Pengiriman Selesai & Pelanggaran`:** merangkum setiap pengiriman selesai lengkap dengan *Bukti Pengiriman Sudah Sampai*, *Bukti Serah Tangan*, jumlah & jenis pelanggaran rute/zona pada trip terkait, kesimpulan audit (*Aman & Sah* / *Perlu Evaluasi* / *Pelanggaran Terkonfirmasi*), serta modal **Detail Audit** (kronologi keberangkatan, rincian pelanggaran, peta titik POD + titik pelanggaran, dan foto surat serah tangan).
+    2. **Tab `Evaluasi Kepatuhan per Sopir`:** rekap kinerja tiap sopir (jumlah pengiriman sampai/gagal, kepatuhan POD 2-lapis, dan jumlah pelanggaran terkonfirmasi vs alarm palsu) beserta **Unduh CSV** terpadu per periode (`1 Hari`, `7 Hari`, `30 Hari`, `1 Tahun`, `Semua`).
 - [x] **Penetapan 4 Akun Resmi & Penghapusan Mode Demo (`seed.ts`, `store.ts`, `server.ts`, `LoginView.tsx`, `App.tsx`, `ResaContext.tsx`):**
   - Mode demo presentasi (*Akses Cepat Peran*, *Ganti Peran Demo*, *Reset Data Demo*, *Contoh Token Demo*, dan bypass sandi `'demo'`) telah dihapus.
   - Autentikasi mendukung login menggunakan **Nama Lengkap / Nama Depan / Nomor Telepon** beserta kata sandi akun resmi:
@@ -202,7 +202,7 @@ Setiap perubahan desain dibahas dan disepakati terlebih dahulu (dapat diuji lewa
   - **Alur selesai:** pratinjau `uji coba/pod-surat-serah.html` telah disetujui (**Opsi A** 7 kolom + **Opsi 1** sopir tanpa ketik manual), diterapkan ke kode utama, dan file pratinjau telah dihapus.
   - **Validasi 1 (`Bukti Pengiriman Sudah Sampai`):** validasi otomatis koordinat `pod_location` terhadap poligon `customers.geofence` + pencatatan tanggal & jam server otomatis (`delivered_at`).
   - **Validasi 2 (`Bukti Serah Tangan`):** sopir wajib mengambil foto surat serah terima bertanda tangan lewat kamera langsung (`getUserMedia`, dengan *fallback* unggah foto perangkat) lengkap dengan **watermark otomatis** (nama toko, sopir, waktu, GPS) — **tanpa perlu mengetik nama penerima atau tanggal**. File foto disimpan di `back-end/uploads/pod/` dan path-nya di `deliveries.pod_photo_url`.
-  - **Verifikasi Admin & Portal Toko:** tabel *Pengiriman & POD* tetap 7 kolom rapi; modal **Verifikasi** menampilkan peta geofence dan foto *Bukti Serah Tangan* berdampingan (dengan fitur **Perbesar Foto**); tab **Lacak Kiriman** pada halaman depan memakai peta jalan **OpenStreetMap (`LeafletMap`)** dengan bahasa sederhana yang mudah dipahami pemilik toko (tanpa istilah teknis internal dan tanpa menampilkan foto bukti serah tangan internal).
+  - **Verifikasi Admin & Portal Toko:** tabel *Pengiriman & POD* tetap 7 kolom rapi; modal **Verifikasi** menampilkan peta geofence dan foto *Bukti Serah Tangan* berdampingan (dengan fitur **Perbesar Foto**); tab **Lacak Kiriman** pada halaman depan memakai peta jalan **OpenStreetMap (`LeafletMap`)** berbasis **Terakhir Lokasi Dicek** (menampilkan waktu pengecekan pemilik toko, logo mobil di titik posisi terakhirnya, tombol *Lihat Mobil* / *Lihat Toko* / *Cek Ulang*, serta bahasa sederhana tanpa istilah teknis internal).
 
 ## Arsitektur Akses Lokal (Laragon)
 
