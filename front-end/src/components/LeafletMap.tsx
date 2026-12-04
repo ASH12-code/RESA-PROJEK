@@ -119,14 +119,25 @@ export function LeafletMap({
   const onDragStartRef = useRef(onMapDragStart);
   onDragStartRef.current = onMapDragStart;
 
+  const hasInitializedFocusRef = useRef(false);
+
   const layers = { ...DEFAULT_LAYERS, ...layerProp };
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
 
-    const map = L.map(containerRef.current, {
-      center: [-2.01, 105.78],
-      zoom: 9,
+    const initialCenter: [number, number] = focusPoint
+      ? [focusPoint.lat, focusPoint.lng]
+      : [-2.01, 105.78];
+    const initialZoom = focusPoint ? (focusPoint.zoom ?? 13) : 9;
+    if (focusPoint) {
+      hasInitializedFocusRef.current = true;
+    }
+
+    const map = L.map(el, {
+      center: initialCenter,
+      zoom: initialZoom,
       zoomControl: true,
     });
 
@@ -145,10 +156,25 @@ export function LeafletMap({
     mapRef.current = map;
     layerGroupRef.current = group;
 
+    const rafId = window.requestAnimationFrame(() => {
+      map.invalidateSize();
+    });
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        map.invalidateSize();
+      });
+      resizeObserver.observe(el);
+    }
+
     return () => {
+      window.cancelAnimationFrame(rafId);
+      if (resizeObserver) resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
+      hasInitializedFocusRef.current = false;
     };
   }, []);
 
@@ -188,26 +214,52 @@ export function LeafletMap({
     if (pickedCoordinate) {
       const icon = L.divIcon({
         className: 'resa-pick-marker',
-        html: `<div style="width:18px;height:18px;border-radius:9999px;background:#1d4ed8;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>`,
-        iconSize: [18, 18],
-        iconAnchor: [9, 9],
+        html: `<div style="width:22px;height:22px;border-radius:9999px;background:#1d4ed8;border:3px solid #ffffff;box-shadow:0 3px 10px rgba(15,23,42,0.45);cursor:${pickCoordinateMode ? 'grab' : 'pointer'};"></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
       });
-      pickMarkerRef.current = L.marker([pickedCoordinate.lat, pickedCoordinate.lng], {
+      const marker = L.marker([pickedCoordinate.lat, pickedCoordinate.lng], {
         icon,
-      })
-        .bindPopup(
+        draggable: pickCoordinateMode,
+        zIndexOffset: 1000,
+      }).addTo(map);
+
+      if (pickCoordinateMode) {
+        marker.on('dragend', () => {
+          const pos = marker.getLatLng();
+          if (onPickRef.current) {
+            onPickRef.current({
+              lat: Number(pos.lat.toFixed(6)),
+              lng: Number(pos.lng.toFixed(6)),
+            });
+          }
+        });
+      } else {
+        marker.bindPopup(
           `<div style="font-size:12px;"><strong>Titik Dipilih</strong><br/><span style="font-family:monospace;">${formatCoord(pickedCoordinate)}</span></div>`
-        )
-        .addTo(map);
+        );
+      }
+      pickMarkerRef.current = marker;
     }
-  }, [pickedCoordinate]);
+  }, [pickedCoordinate, pickCoordinateMode]);
 
   // Focus pan/zoom when requested
+  const prevFocusSigRef = useRef<string | null>(
+    focusPoint
+      ? `${focusPoint.lat}:${focusPoint.lng}:${focusPoint.zoom ?? 13}:${focusPoint.key ?? ''}`
+      : null
+  );
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focusPoint) return;
+    const sig = `${focusPoint.lat}:${focusPoint.lng}:${focusPoint.zoom ?? 13}:${focusPoint.key ?? ''}`;
+    if (hasInitializedFocusRef.current && prevFocusSigRef.current === sig) {
+      return;
+    }
+    prevFocusSigRef.current = sig;
+    hasInitializedFocusRef.current = true;
     map.flyTo([focusPoint.lat, focusPoint.lng], focusPoint.zoom ?? 13, {
-      duration: 0.6,
+      duration: 0.55,
     });
   }, [focusPoint?.lat, focusPoint?.lng, focusPoint?.zoom, focusPoint?.key]);
 
@@ -242,7 +294,7 @@ export function LeafletMap({
     if (layers.serviceAreas) {
       for (const area of serviceAreas) {
         for (const ring of area.boundary) {
-          L.polygon(
+          const poly = L.polygon(
             ring.map((p) => [p.lat, p.lng] as [number, number]),
             {
               color: '#0f172a',
@@ -250,12 +302,14 @@ export function LeafletMap({
               dashArray: '6 5',
               fillColor: '#1d4ed8',
               fillOpacity: 0.03,
+              interactive: !pickCoordinateMode,
             }
-          )
-            .bindPopup(
+          ).addTo(group);
+          if (!pickCoordinateMode) {
+            poly.bindPopup(
               `<div style="font-size:12px;"><strong>${area.area_name}</strong><br/>Area Layanan Operasional</div>`
-            )
-            .addTo(group);
+            );
+          }
         }
       }
     }
@@ -266,23 +320,25 @@ export function LeafletMap({
         const isPort = rz.zone_type === 'PORT';
         const stroke = isPort ? '#b45309' : '#dc2626';
         const fill = isPort ? '#f59e0b' : '#ef4444';
-        L.polygon(
+        const poly = L.polygon(
           rz.boundary.map((p) => [p.lat, p.lng] as [number, number]),
           {
             color: stroke,
             weight: 1.5,
             fillColor: fill,
             fillOpacity: rz.risk_level === 'HIGH' ? 0.2 : 0.12,
+            interactive: !pickCoordinateMode,
           }
-        )
-          .bindPopup(
+        ).addTo(group);
+        if (!pickCoordinateMode) {
+          poly.bindPopup(
             `<div style="font-size:12px;">
               <strong>${rz.zone_name}</strong><br/>
               Tipe: ${isPort ? 'Pelabuhan (PORT)' : 'Zona Rawan (CRIME)'}<br/>
               Risiko: ${RISK_LEVEL_META[rz.risk_level].label}
             </div>`
-          )
-          .addTo(group);
+          );
+        }
       }
     }
 
@@ -390,6 +446,7 @@ export function LeafletMap({
               fillColor: pinBg,
               fillOpacity: stopInfo ? 0.22 : isMuted ? 0.06 : 0.14,
               opacity: isMuted ? 0.45 : 0.9,
+              interactive: !pickCoordinateMode,
             }
           ).addTo(group);
         }
@@ -399,37 +456,39 @@ export function LeafletMap({
           className: 'resa-store-marker',
           html: `<div style="position:relative;width:${size}px;height:${size}px;border-radius:7px;background:${pinBg};border:2px solid #ffffff;box-shadow:0 3px 8px rgba(15,23,42,0.32);display:flex;align-items:center;justify-content:center;opacity:${isMuted ? '0.52' : '1'};">
             ${storeSvg}
-            ${
-              stopInfo
-                ? `<span style="position:absolute;top:-7px;right:-7px;min-width:17px;height:17px;padding:0 3px;border-radius:9999px;background:#0f172a;color:#ffffff;font-family:JetBrains Mono,monospace;font-size:10px;font-weight:800;border:1.5px solid #ffffff;box-shadow:0 1px 4px rgba(15,23,42,0.4);display:flex;align-items:center;justify-content:center;line-height:1;">${stopInfo.stop_order}</span>`
-                : ''
+            ${stopInfo
+              ? `<span style="position:absolute;top:-7px;right:-7px;min-width:17px;height:17px;padding:0 3px;border-radius:9999px;background:#0f172a;color:#ffffff;font-family:JetBrains Mono,monospace;font-size:10px;font-weight:800;border:1.5px solid #ffffff;box-shadow:0 1px 4px rgba(15,23,42,0.4);display:flex;align-items:center;justify-content:center;line-height:1;">${stopInfo.stop_order}</span>`
+              : ''
             }
           </div>`,
           iconSize: [size, size],
           iconAnchor: [size / 2, size / 2],
         });
 
-        L.marker([c.location.lat, c.location.lng], {
+        const storeMarker = L.marker([c.location.lat, c.location.lng], {
           icon: storeIcon,
           zIndexOffset: stopInfo ? 420 : isMuted ? 80 : 180,
-        })
-          .bindTooltip(
-            stopInfo ? `Stop #${stopInfo.stop_order} · ${c.store_name}` : c.store_name,
-            { direction: 'top', offset: [0, -(size / 2 + 2)] }
-          )
-          .bindPopup(
-            `<div style="font-size:12px;">
-              <strong>${stopInfo ? `Stop #${stopInfo.stop_order} · ` : ''}${c.store_name}</strong><br/>
-              ${c.address}<br/>
-              ${
-                stopInfo
-                  ? `Status: <strong>${DELIVERY_STATUS_META[stopInfo.status].label}</strong><br/>`
-                  : ''
+          interactive: !pickCoordinateMode,
+        }).addTo(group);
+
+        if (!pickCoordinateMode) {
+          storeMarker
+            .bindTooltip(
+              stopInfo ? `Stop #${stopInfo.stop_order} · ${c.store_name}` : c.store_name,
+              { direction: 'top', offset: [0, -(size / 2 + 2)] }
+            )
+            .bindPopup(
+              `<div style="font-size:12px;">
+                <strong>${stopInfo ? `Stop #${stopInfo.stop_order} · ` : ''}${c.store_name}</strong><br/>
+                ${c.address}<br/>
+                ${stopInfo
+                ? `Status: <strong>${DELIVERY_STATUS_META[stopInfo.status].label}</strong><br/>`
+                : ''
               }
-              <span style="font-family:monospace;color:#475569;">${formatCoord(c.location)}</span>
-            </div>`
-          )
-          .addTo(group);
+                <span style="font-family:monospace;color:#475569;">${formatCoord(c.location)}</span>
+              </div>`
+            );
+        }
       }
     }
 
@@ -442,15 +501,19 @@ export function LeafletMap({
           iconSize: [46, 20],
           iconAnchor: [23, 10],
         });
-        L.marker([d.location.lat, d.location.lng], { icon: depotIcon })
-          .bindPopup(
+        const depotMarker = L.marker([d.location.lat, d.location.lng], {
+          icon: depotIcon,
+          interactive: !pickCoordinateMode,
+        }).addTo(group);
+        if (!pickCoordinateMode) {
+          depotMarker.bindPopup(
             `<div style="font-size:12px;">
               <strong>${d.depot_name}</strong><br/>
               ${d.address}<br/>
               <span style="font-family:monospace;color:#475569;">${formatCoord(d.location)}</span>
             </div>`
-          )
-          .addTo(group);
+          );
+        }
       }
     }
 
@@ -528,19 +591,17 @@ export function LeafletMap({
           className: 'resa-vehicle-marker',
           html: `<div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:${isSelected ? 'scale(1.1)' : 'scale(1)'};transition:transform 0.15s ease;">
             <div style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">
-              ${
-                showPulse
-                  ? `<span class="resa-vehicle-pulse" style="position:absolute;inset:0;border-radius:9999px;background:${pulseColor};"></span>`
-                  : ''
-              }
+              ${showPulse
+              ? `<span class="resa-vehicle-pulse" style="position:absolute;inset:0;border-radius:9999px;background:${pulseColor};"></span>`
+              : ''
+            }
               <div style="position:relative;z-index:2;width:32px;height:32px;border-radius:9999px;background:${circleBg};border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;">
                 ${truckSvg}
               </div>
-              ${
-                isDanger
-                  ? `<span style="position:absolute;top:-2px;right:-2px;z-index:3;width:14px;height:14px;border-radius:9999px;background:#fef2f2;color:#dc2626;border:1.5px solid #dc2626;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;">!</span>`
-                  : ''
-              }
+              ${isDanger
+              ? `<span style="position:absolute;top:-2px;right:-2px;z-index:3;width:14px;height:14px;border-radius:9999px;background:#fef2f2;color:#dc2626;border:1.5px solid #dc2626;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;">!</span>`
+              : ''
+            }
             </div>
             <div style="margin-top:2px;padding:1.5px 7px;border-radius:4px;background:${plateBg};color:#ffffff;font-family:JetBrains Mono,monospace;font-size:10px;font-weight:700;border:1.5px solid ${plateBorder};box-shadow:0 2px 6px rgba(15,23,42,0.35);white-space:nowrap;line-height:1.25;">
               ${labelText}
@@ -605,7 +666,7 @@ export function LeafletMap({
     // 9. Live Preview Polygon (used in MasterDataView for Geofence / Risk Zone / Service Area)
     if (previewPolygon && previewPolygon.points.length >= 3) {
       const strokeColor = previewPolygon.color || '#1d4ed8';
-      L.polygon(
+      const previewLayer = L.polygon(
         previewPolygon.points.map((p) => [p.lat, p.lng] as [number, number]),
         {
           color: strokeColor,
@@ -613,12 +674,14 @@ export function LeafletMap({
           dashArray: '6 4',
           fillColor: strokeColor,
           fillOpacity: 0.22,
+          interactive: !pickCoordinateMode,
         }
-      )
-        .bindPopup(
+      ).addTo(group);
+      if (!pickCoordinateMode) {
+        previewLayer.bindPopup(
           `<div style="font-size:12px;"><strong>${previewPolygon.label || 'Pratinjau Area Baru'}</strong></div>`
-        )
-        .addTo(group);
+        );
+      }
     }
   }, [
     depots,
@@ -642,6 +705,7 @@ export function LeafletMap({
     layers.alerts,
     selectedTripId,
     selectedVehicleId,
+    pickCoordinateMode,
     previewPolygon,
     podMarker,
     showAllAlerts,

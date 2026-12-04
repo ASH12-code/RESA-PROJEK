@@ -188,6 +188,9 @@ export type WsServerMessage =
   | { type: 'alert:created'; payload: Alert }
   | { type: 'alert:updated'; payload: Alert }
   | { type: 'trip:updated'; payload: { trip: Trip; vehicle?: Vehicle; deliveries?: Delivery[] } }
-  | { type: 'delivery:updated'; payload: { delivery: Delivery; trip?: Trip; vehicle?: Vehicle } }
+  | {
+      type: 'delivery:updated';
+      payload: { delivery: Delivery; trip?: Trip; vehicle?: Vehicle; deliveries?: Delivery[] };
+    }
   | { type: 'master:updated'; payload: SystemStatePayload }
   | { type: 'simulator:updated'; payload: SimulatorStatus };

@@ -391,10 +391,32 @@ async function bootstrap() {
     const driver = trip
       ? snap.users.find((u) => u.user_id === trip.driver_id) || null
       : null;
-    const latestGps = vehicle
+    let latestGps = vehicle
       ? [...snap.gps_logs].reverse().find((g) => g.vehicle_id === vehicle.vehicle_id) ||
         null
       : null;
+
+    if (!latestGps && vehicle && trip) {
+      const lastDeliveredOnTrip = [...snap.deliveries]
+        .filter((d) => d.trip_id === trip.trip_id && d.pod_location)
+        .sort((a, b) => b.stop_order - a.stop_order)[0];
+      const fallbackLoc =
+        lastDeliveredOnTrip?.pod_location || depot?.location || trip.planned_route[0] || null;
+      if (fallbackLoc) {
+        latestGps = {
+          log_id: 0,
+          trip_id: trip.trip_id,
+          vehicle_id: vehicle.vehicle_id,
+          location: fallbackLoc,
+          speed: 0,
+          recorded_at:
+            lastDeliveredOnTrip?.delivered_at ||
+            trip.start_time ||
+            trip.created_at ||
+            new Date().toISOString(),
+        };
+      }
+    }
 
     res.json({
       delivery,
@@ -404,6 +426,7 @@ async function bootstrap() {
       vehicle,
       driver: driver ? { full_name: driver.full_name, phone_number: driver.phone_number } : null,
       latestGps,
+      checkedAt: new Date().toISOString(),
     });
   });
 

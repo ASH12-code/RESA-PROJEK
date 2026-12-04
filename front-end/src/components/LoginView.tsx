@@ -7,6 +7,7 @@ import {
   Lock,
   Map,
   MapPin,
+  RefreshCw,
   Search,
   ShieldCheck,
   Truck,
@@ -43,6 +44,7 @@ interface TrackingLookupResult {
   vehicle: Vehicle | null;
   driver: { full_name: string; phone_number: string } | null;
   latestGps?: GpsLog | null;
+  checkedAt?: string;
 }
 
 type ActiveTab = 'login' | 'track';
@@ -95,6 +97,9 @@ export function LoginView() {
   // Public tracking token lookup
   const [tokenInput, setTokenInput] = useState<string>(getInitialTokenFromUrl);
   const [trackingResult, setTrackingResult] = useState<TrackingLookupResult | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
+  const [mapFocusTarget, setMapFocusTarget] = useState<'car' | 'store'>('car');
+  const [mapFocusSeq, setMapFocusSeq] = useState(1);
   const [trackingError, setTrackingError] = useState('');
   const [searchingToken, setSearchingToken] = useState(false);
   const autoSearchedRef = useRef(false);
@@ -136,9 +141,14 @@ export function LoginView() {
       const data = await res.json();
       if (!res.ok) {
         setTrackingResult(null);
-        setTrackingError(data.error || 'Token tidak ditemukan.');
+        setLastCheckedAt(null);
+        setTrackingError(data.error || 'Kode lacak tidak ditemukan.');
       } else {
-        setTrackingResult(data as TrackingLookupResult);
+        const result = data as TrackingLookupResult;
+        setTrackingResult(result);
+        setLastCheckedAt(new Date().toISOString());
+        setMapFocusTarget(result.delivery.pod_location ? 'store' : 'car');
+        setMapFocusSeq((prev) => prev + 1);
       }
     } catch {
       setTrackingError('Gagal terhubung ke server pelacakan.');
@@ -157,6 +167,34 @@ export function LoginView() {
   }, []);
 
   const stepStates = trackingResult ? getStepStates(trackingResult.delivery.status) : null;
+  const effectiveCarGps: GpsLog | null = (() => {
+    if (!trackingResult || !trackingResult.vehicle) return null;
+    if (trackingResult.latestGps) return trackingResult.latestGps;
+    const fallbackLoc =
+      trackingResult.depot?.location ||
+      trackingResult.trip?.planned_route?.[0] ||
+      trackingResult.customer?.location ||
+      null;
+    if (!fallbackLoc) return null;
+    return {
+      log_id: 0,
+      trip_id: trackingResult.trip?.trip_id ?? null,
+      vehicle_id: trackingResult.vehicle.vehicle_id,
+      location: fallbackLoc,
+      speed: 0,
+      recorded_at:
+        trackingResult.trip?.start_time ||
+        trackingResult.trip?.created_at ||
+        lastCheckedAt ||
+        new Date().toISOString(),
+    };
+  })();
+
+  const carToStoreKm =
+    effectiveCarGps && trackingResult?.customer
+      ? haversineKm(effectiveCarGps.location, trackingResult.customer.location)
+      : null;
+
   const trackingPodValid = Boolean(
     trackingResult?.delivery.pod_location &&
       trackingResult.customer &&
@@ -610,13 +648,13 @@ export function LoginView() {
                     </div>
                   </div>
 
-                  {/* OpenStreetMap Route & Arrival Street Map */}
+                  {/* OpenStreetMap Route & Last-Checked Vehicle Street Map */}
                   <div className="rounded-lg border border-slate-200 bg-slate-50 overflow-hidden">
                     <div className="px-3.5 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-slate-800">
                         {trackingResult.delivery.pod_location
                           ? 'Peta Lokasi Pengiriman'
-                          : 'Peta Rute & Posisi Mobil Pengantar'}
+                          : 'Peta Lokasi Mobil Terakhir'}
                       </span>
                       {trackingResult.delivery.pod_location ? (
                         <span
@@ -631,22 +669,95 @@ export function LoginView() {
                             : `Tiba di Sekitar Toko${trackingPodDistanceKm !== null ? ` (± ${trackingPodDistanceKm.toFixed(1)} km)` : ''}`}
                         </span>
                       ) : (
-                        <span className="text-blue-700 font-medium tabular-nums">
-                          {trackingResult.latestGps
-                            ? `Sedang berjalan · ${Math.round(trackingResult.latestGps.speed)} km/jam`
-                            : 'Menunggu berangkat'}
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold tabular-nums">
+                          <Truck className="w-3 h-3" />
+                          <span>
+                            {carToStoreKm !== null
+                              ? `± ${carToStoreKm.toFixed(1)} km dari toko`
+                              : 'Dalam pengantaran'}
+                          </span>
                         </span>
                       )}
+                    </div>
+
+                    {/* Last-Checked Timestamp & Quick Focus / Re-check Controls */}
+                    <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="text-slate-600">
+                        Terakhir lokasi dicek:{' '}
+                        <strong className="font-mono text-slate-900">
+                          {lastCheckedAt ? formatDateTime(lastCheckedAt) : 'Baru saja'}
+                        </strong>
+                      </span>
+
+                      <div className="flex items-center gap-1.5">
+                        {!trackingResult.delivery.pod_location && effectiveCarGps && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMapFocusTarget('car');
+                              setMapFocusSeq((prev) => prev + 1);
+                            }}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded border font-medium transition-colors ${
+                              mapFocusTarget === 'car'
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                            }`}
+                          >
+                            <Truck className="w-3 h-3" />
+                            <span>Lihat Mobil</span>
+                          </button>
+                        )}
+                        {!trackingResult.delivery.pod_location && trackingResult.customer && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMapFocusTarget('store');
+                              setMapFocusSeq((prev) => prev + 1);
+                            }}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded border font-medium transition-colors ${
+                              mapFocusTarget === 'store'
+                                ? 'bg-emerald-700 text-white border-emerald-700'
+                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                            }`}
+                          >
+                            <MapPin className="w-3 h-3" />
+                            <span>Lihat Toko</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={searchingToken}
+                          onClick={() => void handleTrackToken()}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold transition-colors disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`w-3 h-3 ${searchingToken ? 'animate-spin' : ''}`}
+                          />
+                          <span>Cek Ulang</span>
+                        </button>
+                      </div>
                     </div>
 
                     <LeafletMap
                       depots={trackingResult.depot ? [trackingResult.depot] : []}
                       customers={trackingResult.customer ? [trackingResult.customer] : []}
-                      trips={trackingResult.trip ? [trackingResult.trip] : []}
+                      trips={
+                        trackingResult.trip
+                          ? [
+                              {
+                                ...trackingResult.trip,
+                                status:
+                                  trackingResult.trip.status === 'PLANNED'
+                                    ? 'ON_GOING'
+                                    : trackingResult.trip.status,
+                              },
+                            ]
+                          : []
+                      }
                       deliveries={[trackingResult.delivery]}
                       vehicles={
                         !trackingResult.delivery.pod_location && trackingResult.vehicle
-                          ? [trackingResult.vehicle]
+                          ? [{ ...trackingResult.vehicle, status: 'ON_TRIP' }]
                           : []
                       }
                       users={
@@ -662,7 +773,7 @@ export function LoginView() {
                             ]
                           : []
                       }
-                      gpsLogs={trackingResult.latestGps ? [trackingResult.latestGps] : []}
+                      gpsLogs={effectiveCarGps ? [effectiveCarGps] : []}
                       selectedTripId={trackingResult.trip?.trip_id ?? null}
                       podMarker={
                         trackingResult.delivery.pod_location
@@ -689,39 +800,39 @@ export function LoginView() {
                           ? {
                               ...trackingResult.delivery.pod_location,
                               zoom: 15,
-                              key: trackingResult.delivery.delivery_id * 10 + 1,
+                              key: mapFocusSeq,
                             }
-                          : trackingResult.latestGps
+                          : mapFocusTarget === 'car' && effectiveCarGps
                             ? {
-                                ...trackingResult.latestGps.location,
-                                zoom: 11,
-                                key: trackingResult.delivery.delivery_id * 10 + 2,
+                                ...effectiveCarGps.location,
+                                zoom: 12,
+                                key: mapFocusSeq,
                               }
                             : trackingResult.customer
                               ? {
                                   ...trackingResult.customer.location,
                                   zoom: 13,
-                                  key: trackingResult.delivery.delivery_id * 10 + 3,
+                                  key: mapFocusSeq,
                                 }
                               : null
                       }
-                      className="h-[250px] w-full rounded-none border-0"
+                      className="h-[260px] w-full rounded-none border-0"
                     />
 
                     <div className="px-3.5 py-2 bg-white border-t border-slate-200 text-xs text-slate-500 tabular-nums flex flex-wrap items-center justify-between gap-2">
                       <span>
                         {trackingResult.delivery.pod_location
                           ? `Lokasi tiba: ${trackingResult.customer?.store_name || formatCoord(trackingResult.delivery.pod_location)}`
-                          : trackingResult.latestGps
-                            ? `Posisi mobil: ${formatCoord(trackingResult.latestGps.location)}`
+                          : effectiveCarGps
+                            ? `Logo mobil pada posisi terakhir (${formatCoord(effectiveCarGps.location)})`
                             : 'Lokasi belum tersedia'}
                       </span>
                       <span className="font-mono">
                         {trackingResult.delivery.delivered_at
-                          ? formatDateTime(trackingResult.delivery.delivered_at)
-                          : trackingResult.latestGps
-                            ? formatDateTime(trackingResult.latestGps.recorded_at)
-                            : '—'}
+                          ? `Tiba: ${formatDateTime(trackingResult.delivery.delivered_at)}`
+                          : effectiveCarGps && effectiveCarGps.speed > 1
+                            ? `Kecepatan ± ${Math.round(effectiveCarGps.speed)} km/jam`
+                            : 'Siap / berhenti sementara'}
                       </span>
                     </div>
                   </div>

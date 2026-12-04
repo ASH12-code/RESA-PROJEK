@@ -85,8 +85,8 @@ export function AlertsView({ onNavigate }: AlertsViewProps) {
     const trip = activeAlert.trip_id
       ? state.trips.find((t) => t.trip_id === activeAlert.trip_id) || null
       : state.trips.find(
-          (t) => t.vehicle_id === activeAlert.vehicle_id && t.status === 'ON_GOING'
-        ) || null;
+        (t) => t.vehicle_id === activeAlert.vehicle_id && t.status === 'ON_GOING'
+      ) || null;
     const driver = trip
       ? state.users.find((u) => u.user_id === trip.driver_id) || null
       : null;
@@ -120,7 +120,9 @@ export function AlertsView({ onNavigate }: AlertsViewProps) {
   const handleToggleVehicleEmergency = async () => {
     if (!activeContext?.vehicle) return;
     const v = activeContext.vehicle;
-    const nextStatus = v.status === 'MISSING' ? 'AVAILABLE' : 'MISSING';
+    const restoreStatus =
+      activeContext.trip?.status === 'ON_GOING' ? 'ON_TRIP' : 'AVAILABLE';
+    const nextStatus = v.status === 'MISSING' ? restoreStatus : 'MISSING';
     setEscalating(true);
     try {
       await saveVehicle({
@@ -137,7 +139,7 @@ export function AlertsView({ onNavigate }: AlertsViewProps) {
         message:
           nextStatus === 'MISSING'
             ? 'Status kendaraan diubah ke Hilang / Darurat (MISSING).'
-            : 'Status kendaraan dikembalikan ke Tersedia (AVAILABLE).',
+            : `Status kendaraan dikembalikan ke ${VEHICLE_STATUS_META[nextStatus].label}.`,
         tone: nextStatus === 'MISSING' ? 'danger' : 'success',
       });
     } catch (err) {
@@ -167,15 +169,13 @@ export function AlertsView({ onNavigate }: AlertsViewProps) {
       {/* Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div
-          className={`bg-white border rounded-lg p-4 ${
-            statusCounts.NEW > 0 ? 'border-red-200 bg-red-50/30' : 'border-slate-200'
-          }`}
+          className={`bg-white border rounded-lg p-4 ${statusCounts.NEW > 0 ? 'border-red-200 bg-red-50/30' : 'border-slate-200'
+            }`}
         >
           <div className="text-xs text-slate-500">Alert Baru (Perlu Cek)</div>
           <div
-            className={`text-2xl font-semibold font-mono tabular-nums mt-1 ${
-              statusCounts.NEW > 0 ? 'text-red-700' : 'text-slate-900'
-            }`}
+            className={`text-2xl font-semibold font-mono tabular-nums mt-1 ${statusCounts.NEW > 0 ? 'text-red-700' : 'text-slate-900'
+              }`}
           >
             {statusCounts.NEW}
           </div>
@@ -216,11 +216,10 @@ export function AlertsView({ onNavigate }: AlertsViewProps) {
               key={key}
               type="button"
               onClick={() => setStatusFilter(key)}
-              className={`px-2.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                statusFilter === key
+              className={`px-2.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${statusFilter === key
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               {label}
             </button>
@@ -309,13 +308,12 @@ export function AlertsView({ onNavigate }: AlertsViewProps) {
                       <tr
                         key={al.alert_id}
                         onClick={() => setSelectedAlertId(al.alert_id)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected
+                        className={`cursor-pointer transition-colors ${isSelected
                             ? 'bg-blue-50/80'
                             : al.status === 'NEW'
                               ? 'bg-red-50/25 hover:bg-red-50/45'
                               : 'hover:bg-slate-50'
-                        }`}
+                          }`}
                       >
                         <td className="py-3 px-4 font-mono text-slate-600 tabular-nums whitespace-nowrap">
                           {formatDateTime(al.created_at)}
@@ -324,11 +322,10 @@ export function AlertsView({ onNavigate }: AlertsViewProps) {
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-semibold text-slate-900">{meta.label}</span>
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                isHigh
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${isHigh
                                   ? 'bg-red-100 text-red-700 border border-red-200'
                                   : 'bg-amber-100 text-amber-800 border border-amber-200'
-                              }`}
+                                }`}
                             >
                               {isHigh ? 'Kritis' : 'Sedang'}
                             </span>
@@ -382,11 +379,10 @@ export function AlertsView({ onNavigate }: AlertsViewProps) {
                       Alert #{activeAlert.alert_id}
                     </span>
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                        activeContext.meta.severity === 'HIGH'
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${activeContext.meta.severity === 'HIGH'
                           ? 'bg-red-100 text-red-700 border border-red-200'
                           : 'bg-amber-100 text-amber-800 border border-amber-200'
-                      }`}
+                        }`}
                     >
                       {activeContext.meta.severity === 'HIGH' ? 'Keparahan Kritis' : 'Keparahan Sedang'}
                     </span>
@@ -540,11 +536,10 @@ export function AlertsView({ onNavigate }: AlertsViewProps) {
                         type="button"
                         disabled={escalating}
                         onClick={handleToggleVehicleEmergency}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium border transition-colors disabled:opacity-50 ${
-                          activeContext.vehicle.status === 'MISSING'
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium border transition-colors disabled:opacity-50 ${activeContext.vehicle.status === 'MISSING'
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                             : 'bg-white text-red-700 border-red-200 hover:bg-red-50'
-                        }`}
+                          }`}
                       >
                         <AlertTriangle className="w-3.5 h-3.5" />
                         <span>
